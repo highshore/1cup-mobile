@@ -23,6 +23,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body;
 }
 
+export function getPublicApi<T>(path: string): Promise<T> {
+  return request<T>(path);
+}
+
 export function sendPhoneOtp(phone: string) {
   return request<{ ok: true }>("/api/phone-otp/send", {
     method: "POST",

@@ -1,53 +1,88 @@
 import { supabase } from "@/lib/supabase";
+import { getPublicApi } from "@/services/api";
 import type { MeetupSummary } from "@/types/domain";
 
-interface MeetupRow {
+const MEETUP_PAGE_SIZE = 50;
+const MAX_MEETUPS = 500;
+
+interface PublicMeetupEvent {
   id: string;
-  title: string | null;
-  description: string | null;
-  date_time: string | null;
-  duration_minutes: number | null;
-  max_participants: number | null;
-  current_participants: number | null;
-  image_urls: string[] | null;
-  location_name: string | null;
-  location_address: string | null;
+  title?: string;
+  description?: string;
+  date?: string;
+  time?: string;
+  duration_minutes?: number;
+  max_participants?: number;
+  image_urls?: string[];
+  location_name?: string;
+  location_address?: string;
+  participants?: string[];
+  leaders?: string[];
 }
 
-function mapMeetup(row: MeetupRow): MeetupSummary {
+interface PublicMeetupEventsPage {
+  events: PublicMeetupEvent[];
+  lastDoc: number | null;
+}
+
+function meetupDateTime(event: PublicMeetupEvent): string | null {
+  if (!event.date) return null;
+
+  const date = event.date.trim();
+  const time = event.time?.trim();
+  if (!time) return date;
+
+  // The public API intentionally serializes meetup times in Asia/Seoul.
+  // Keep that offset when converting its date/time pair into a mobile timestamp.
+  const value = `${date}T${time.length === 5 ? `${time}:00` : time}+09:00`;
+  return Number.isNaN(new Date(value).getTime()) ? date : value;
+}
+
+function attendeeCount(event: PublicMeetupEvent) {
+  return new Set([...(event.participants ?? []), ...(event.leaders ?? [])]).size;
+}
+
+function sortNewestFirst(left: MeetupSummary, right: MeetupSummary) {
+  const leftTime = left.dateTime ? new Date(left.dateTime).getTime() : Number.NEGATIVE_INFINITY;
+  const rightTime = right.dateTime ? new Date(right.dateTime).getTime() : Number.NEGATIVE_INFINITY;
+  return rightTime - leftTime;
+}
+
+function mapMeetup(event: PublicMeetupEvent): MeetupSummary {
   return {
-    id: row.id,
-    title: row.title ?? "1 Cup Meetup",
-    description: row.description ?? "",
-    dateTime: row.date_time,
-    durationMinutes: row.duration_minutes,
-    maxParticipants: row.max_participants,
-    currentParticipants: row.current_participants ?? 0,
-    imageUrl: row.image_urls?.[0] ?? null,
-    locationName: row.location_name,
-    locationAddress: row.location_address
+    id: event.id,
+    title: event.title ?? "1 Cup Meetup",
+    description: event.description ?? "",
+    dateTime: meetupDateTime(event),
+    durationMinutes: event.duration_minutes ?? null,
+    maxParticipants: event.max_participants ?? null,
+    currentParticipants: attendeeCount(event),
+    imageUrl: event.image_urls?.[0] ?? null,
+    locationName: event.location_name ?? null,
+    locationAddress: event.location_address ?? null
   };
 }
 
 export async function getMeetups(): Promise<MeetupSummary[]> {
-  const { data, error } = await supabase
-    .from("meetups")
-    .select("id,title,description,date_time,duration_minutes,max_participants,current_participants,image_urls,location_name,location_address")
-    .order("date_time", { ascending: false, nullsFirst: false })
-    .limit(100);
-  if (error) throw error;
-  return (data ?? []).map((row) => mapMeetup(row as MeetupRow));
+  const events: PublicMeetupEvent[] = [];
+  let offset = 0;
+
+  while (events.length < MAX_MEETUPS) {
+    const page = await getPublicApi<PublicMeetupEventsPage>(
+      `/api/meetup/events?offset=${offset}&limit=${MEETUP_PAGE_SIZE}`
+    );
+    events.push(...(page.events ?? []));
+
+    if (page.lastDoc === null || page.lastDoc <= offset || page.events.length === 0) break;
+    offset = page.lastDoc;
+  }
+
+  return events.slice(0, MAX_MEETUPS).map(mapMeetup).sort(sortNewestFirst);
 }
 
 export async function getMeetup(id: string): Promise<MeetupSummary> {
-  const { data, error } = await supabase
-    .from("meetups")
-    .select("id,title,description,date_time,duration_minutes,max_participants,current_participants,image_urls,location_name,location_address")
-    .eq("id", id)
-    .maybeSingle();
-  if (error) throw error;
-  if (!data) throw new Error("Meetup not found");
-  return mapMeetup(data as MeetupRow);
+  const event = await getPublicApi<PublicMeetupEvent>(`/api/meetup/events/${encodeURIComponent(id)}`);
+  return mapMeetup(event);
 }
 
 export async function joinMeetup(meetupId: string, userId: string) {

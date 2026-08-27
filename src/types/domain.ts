@@ -79,6 +79,14 @@ export interface MeetupSummary {
   imageUrl: string | null;
   locationName: string | null;
   locationAddress: string | null;
+  attendees: MeetupAttendee[];
+}
+
+export interface MeetupAttendee {
+  uid: string;
+  displayName: string;
+  photoUrl: string | null;
+  isLeader: boolean;
 }
 
 export interface ConversationSummary {

@@ -1,6 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import { getPublicApi } from "@/services/api";
-import type { MeetupSummary } from "@/types/domain";
+import type { MeetupAttendee, MeetupSummary } from "@/types/domain";
 
 const MEETUP_PAGE_SIZE = 50;
 const MAX_MEETUPS = 500;
@@ -25,6 +25,12 @@ interface PublicMeetupEventsPage {
   lastDoc: number | null;
 }
 
+interface PublicUserRow {
+  uid: string;
+  display_name: string | null;
+  photo_url: string | null;
+}
+
 function meetupDateTime(event: PublicMeetupEvent): string | null {
   if (!event.date) return null;
 
@@ -42,13 +48,56 @@ function attendeeCount(event: PublicMeetupEvent) {
   return new Set([...(event.participants ?? []), ...(event.leaders ?? [])]).size;
 }
 
+function attendeeIds(event: PublicMeetupEvent) {
+  return Array.from(new Set([...(event.leaders ?? []), ...(event.participants ?? [])].filter(Boolean)));
+}
+
+async function attendeeProfiles(ids: string[]) {
+  const profiles = new Map<string, PublicUserRow>();
+  const uniqueIds = Array.from(new Set(ids.filter(Boolean)));
+
+  for (let index = 0; index < uniqueIds.length; index += 100) {
+    const { data, error } = await supabase
+      .from("public_users")
+      .select("uid,display_name,photo_url")
+      .in("uid", uniqueIds.slice(index, index + 100));
+
+    if (error) {
+      // Attendance remains available even if profile images cannot be loaded.
+      console.warn("Unable to load public attendee profiles", error.message);
+      return profiles;
+    }
+
+    (data ?? []).forEach((row) => {
+      if (typeof row.uid === "string") {
+        profiles.set(row.uid, row as PublicUserRow);
+      }
+    });
+  }
+
+  return profiles;
+}
+
+function mapAttendees(event: PublicMeetupEvent, profiles: Map<string, PublicUserRow>): MeetupAttendee[] {
+  const leaderIds = new Set((event.leaders ?? []).filter(Boolean));
+  return attendeeIds(event).map((uid) => {
+    const profile = profiles.get(uid);
+    return {
+      uid,
+      displayName: profile?.display_name || `Member ${uid.slice(0, 6)}`,
+      photoUrl: profile?.photo_url?.replace(/^http:\/\//, "https://") ?? null,
+      isLeader: leaderIds.has(uid)
+    };
+  });
+}
+
 function sortNewestFirst(left: MeetupSummary, right: MeetupSummary) {
   const leftTime = left.dateTime ? new Date(left.dateTime).getTime() : Number.NEGATIVE_INFINITY;
   const rightTime = right.dateTime ? new Date(right.dateTime).getTime() : Number.NEGATIVE_INFINITY;
   return rightTime - leftTime;
 }
 
-function mapMeetup(event: PublicMeetupEvent): MeetupSummary {
+function mapMeetup(event: PublicMeetupEvent, profiles: Map<string, PublicUserRow>): MeetupSummary {
   return {
     id: event.id,
     title: event.title ?? "1 Cup Meetup",
@@ -59,7 +108,8 @@ function mapMeetup(event: PublicMeetupEvent): MeetupSummary {
     currentParticipants: attendeeCount(event),
     imageUrl: event.image_urls?.[0] ?? null,
     locationName: event.location_name ?? null,
-    locationAddress: event.location_address ?? null
+    locationAddress: event.location_address ?? null,
+    attendees: mapAttendees(event, profiles)
   };
 }
 
@@ -77,12 +127,13 @@ export async function getMeetups(): Promise<MeetupSummary[]> {
     offset = page.lastDoc;
   }
 
-  return events.slice(0, MAX_MEETUPS).map(mapMeetup).sort(sortNewestFirst);
+  const profiles = await attendeeProfiles(events.flatMap(attendeeIds));
+  return events.slice(0, MAX_MEETUPS).map((event) => mapMeetup(event, profiles)).sort(sortNewestFirst);
 }
 
 export async function getMeetup(id: string): Promise<MeetupSummary> {
   const event = await getPublicApi<PublicMeetupEvent>(`/api/meetup/events/${encodeURIComponent(id)}`);
-  return mapMeetup(event);
+  return mapMeetup(event, await attendeeProfiles(attendeeIds(event)));
 }
 
 export async function joinMeetup(meetupId: string, userId: string) {

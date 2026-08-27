@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { AvatarStack } from "@/components/AvatarStack";
 import { StateView } from "@/components/StateView";
 import { formatDateTime } from "@/lib/format";
 import { getMeetups } from "@/services/meetups";
@@ -80,7 +81,13 @@ export function MeetupFeed() {
                 <Text style={[styles.cardTitle, status.past && styles.cardTitlePast]} numberOfLines={2}>{item.title}</Text>
                 <View style={styles.meta}><MaterialCommunityIcons name="map-marker-outline" size={16} color={colors.muted} /><Text style={styles.metaText} numberOfLines={1}>{item.locationName || "장소 안내 예정"}</Text></View>
                 <View style={styles.meta}><MaterialCommunityIcons name="calendar-blank-outline" size={16} color={colors.muted} /><Text style={styles.metaText} numberOfLines={1}>{formatDateTime(item.dateTime)}</Text></View>
-                <View style={styles.bottom}><Text style={styles.people}>{item.currentParticipants}{item.maxParticipants ? ` / ${item.maxParticipants}` : ""}명</Text><View style={[styles.status, status.past && styles.statusPast]}><Text style={[styles.statusText, status.past && styles.statusTextPast]}>{status.label}</Text></View></View>
+                <View style={styles.bottom}>
+                  <AvatarStack attendees={item.attendees} size={28} maxVisible={4} dimmed={status.past} onPressAttendee={(uid) => router.push({ pathname: "/profile/[uid]", params: { uid } })} />
+                  <View style={styles.bottomRight}>
+                    <Text style={styles.people}>{item.currentParticipants}{item.maxParticipants ? ` / ${item.maxParticipants}` : ""}명</Text>
+                    <View style={[styles.status, status.past && styles.statusPast]}><Text style={[styles.statusText, status.past && styles.statusTextPast]} numberOfLines={1}>{status.label}</Text></View>
+                  </View>
+                </View>
               </View>
             </Pressable>
           );
@@ -121,10 +128,11 @@ const styles = StyleSheet.create({
   cardTitlePast: { color: colors.muted },
   meta: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 2 },
   metaText: { flex: 1, color: colors.muted, fontSize: 12, lineHeight: 18 },
-  bottom: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 7 },
-  people: { color: colors.muted, fontSize: 12, fontWeight: "800" },
+  bottom: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.xs, marginTop: 7, minHeight: 30 },
+  bottomRight: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: spacing.xs, minWidth: 0 },
+  people: { color: colors.muted, fontSize: 11, fontWeight: "900", flexShrink: 0 },
   status: { borderRadius: radius.pill, backgroundColor: colors.successSoft, paddingHorizontal: 8, paddingVertical: 4 },
   statusPast: { backgroundColor: colors.paper },
-  statusText: { color: colors.success, fontSize: 11, fontWeight: "900" },
+  statusText: { color: colors.success, fontSize: 10, fontWeight: "900" },
   statusTextPast: { color: colors.muted }
 });

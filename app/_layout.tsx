@@ -25,6 +25,7 @@ export default function RootLayout() {
         headerStyle: { backgroundColor: colors.paper },
         headerTintColor: colors.ink,
         headerTitleStyle: { fontWeight: "800" },
+        headerBackButtonDisplayMode: "minimal",
         headerShadowVisible: false,
         contentStyle: { backgroundColor: colors.canvas }
       }}>
@@ -50,4 +51,3 @@ const styles = StyleSheet.create({
   configTitle: { color: colors.ink, fontSize: type.title, fontWeight: "900", marginTop: spacing.md, textAlign: "center" },
   configBody: { color: colors.muted, fontSize: type.body, lineHeight: 24, marginTop: spacing.md, textAlign: "center", maxWidth: 420 }
 });
-

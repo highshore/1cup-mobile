@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { getPublicApi } from "@/services/api";
 
 export interface PublicProfile {
   uid: string;
@@ -12,6 +13,40 @@ export interface PublicProfile {
   likedByMe: boolean;
   likesMe: boolean;
   isMutual: boolean;
+  detailsVisible: boolean;
+  badges: {
+    gdgMember: boolean;
+    activeMember: boolean;
+    role: string | null;
+  };
+  stats: {
+    meetupCount: number;
+    speakingReports: number;
+    averageSpeakingScore: number | null;
+  };
+  memberSince: string | null;
+}
+
+interface WebPublicProfile {
+  displayName?: string;
+  photoURL?: string | null;
+  detailsVisible?: boolean;
+  bio?: string;
+  work?: string;
+  school?: string;
+  location?: string;
+  interests?: string;
+  badges?: {
+    gdgMember?: boolean;
+    activeMember?: boolean;
+    role?: string | null;
+  };
+  stats?: {
+    meetupCount?: number;
+    speakingReports?: number;
+    averageSpeakingScore?: number | null;
+  };
+  memberSince?: string | null;
 }
 
 export interface Connection {
@@ -78,21 +113,32 @@ export async function getPublicProfile(uid: string): Promise<PublicProfile> {
   if (!data) throw new Error("Profile not found");
   const { data: connection } = await supabase.rpc("profile_like_state", { p_profile_user_id: uid });
   const state = (Array.isArray(connection) ? connection[0] : connection) as Record<string, unknown> | null;
+  const webProfile = await getPublicApi<WebPublicProfile>(`/api/public-profile/${encodeURIComponent(uid)}`).catch(() => null);
+  const detailsVisible = webProfile?.detailsVisible === true;
   return {
     uid: data.uid,
-    displayName: data.display_name || `Member ${uid.slice(0, 6)}`,
-    photoUrl: data.photo_url?.replace(/^http:\/\//, "https://") ?? null,
-    // Detailed fields are intentionally not in public_users. The canonical web API
-    // reveals them only to the owner or a mutual connection through a service-role
-    // projection; native Bearer support is tracked in the parity audit.
-    bio: null,
-    work: null,
-    school: null,
-    location: null,
-    interests: null,
+    displayName: webProfile?.displayName || data.display_name || `Member ${uid.slice(0, 6)}`,
+    photoUrl: (webProfile?.photoURL || data.photo_url)?.replace(/^http:\/\//, "https://") ?? null,
+    bio: detailsVisible ? webProfile?.bio || null : null,
+    work: detailsVisible ? webProfile?.work || null : null,
+    school: detailsVisible ? webProfile?.school || null : null,
+    location: detailsVisible ? webProfile?.location || null : null,
+    interests: detailsVisible ? webProfile?.interests || null : null,
     likedByMe: state?.liked_by_me === true,
     likesMe: state?.likes_me === true,
-    isMutual: state?.mutual === true
+    isMutual: state?.mutual === true,
+    detailsVisible,
+    badges: {
+      gdgMember: webProfile?.badges?.gdgMember === true,
+      activeMember: webProfile?.badges?.activeMember === true,
+      role: typeof webProfile?.badges?.role === "string" ? webProfile.badges.role : null
+    },
+    stats: {
+      meetupCount: Number(webProfile?.stats?.meetupCount) || 0,
+      speakingReports: Number(webProfile?.stats?.speakingReports) || 0,
+      averageSpeakingScore: typeof webProfile?.stats?.averageSpeakingScore === "number" ? webProfile.stats.averageSpeakingScore : null
+    },
+    memberSince: typeof webProfile?.memberSince === "string" ? webProfile.memberSince : null
   };
 }
 

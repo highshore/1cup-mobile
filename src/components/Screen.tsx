@@ -14,7 +14,7 @@ interface ScreenProps extends PropsWithChildren {
 export function Screen({ children, scroll = false, padded = true, style, refreshControl }: ScreenProps) {
   if (scroll) {
     return (
-      <SafeAreaView style={styles.safe} edges={["left", "right"]}>
+      <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
         <ScrollView
           contentContainerStyle={[styles.scroll, padded && styles.padded, style]}
           keyboardShouldPersistTaps="handled"
@@ -26,7 +26,7 @@ export function Screen({ children, scroll = false, padded = true, style, refresh
     );
   }
   return (
-    <SafeAreaView style={styles.safe} edges={["left", "right"]}>
+    <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
       <View style={[styles.body, padded && styles.padded, style]}>{children}</View>
     </SafeAreaView>
   );
@@ -38,4 +38,3 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1, paddingBottom: spacing.xxxl },
   padded: { paddingHorizontal: spacing.lg }
 });
-

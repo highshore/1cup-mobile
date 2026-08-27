@@ -21,6 +21,57 @@ export interface Connection {
   connectedAt: string;
 }
 
+export interface MyProfile {
+  uid: string;
+  displayName: string;
+  photoUrl: string | null;
+  phone: string | null;
+  email: string | null;
+  bio: string;
+  work: string;
+  school: string;
+  nationality: string;
+  interests: string;
+  profilePublic: boolean;
+  createdAt: string | null;
+  accountStatus: string;
+  hasActiveSubscription: boolean;
+  subscriptionStartDate: string | null;
+  subscriptionEndDate: string | null;
+  billingCancelled: boolean;
+}
+
+function stringValue(row: Record<string, unknown>, key: string) {
+  return typeof row[key] === "string" ? row[key] as string : null;
+}
+
+export async function getMyProfile(): Promise<MyProfile> {
+  const { data, error } = await supabase.rpc("current_user_row");
+  if (error) throw error;
+  const row = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | null;
+  if (!row || typeof row.uid !== "string") throw new Error("Profile not found");
+
+  return {
+    uid: row.uid,
+    displayName: stringValue(row, "display_name") || "1 Cup Member",
+    photoUrl: stringValue(row, "photo_url")?.replace(/^http:\/\//, "https://") ?? null,
+    phone: stringValue(row, "phone"),
+    email: stringValue(row, "email"),
+    bio: stringValue(row, "bio") || "",
+    work: stringValue(row, "work") || "",
+    school: stringValue(row, "school") || "",
+    nationality: stringValue(row, "nationality") || "",
+    interests: stringValue(row, "interests") || "",
+    profilePublic: row.profile_public !== false,
+    createdAt: stringValue(row, "created_at"),
+    accountStatus: stringValue(row, "account_status") || "user",
+    hasActiveSubscription: row.has_active_subscription === true,
+    subscriptionStartDate: stringValue(row, "subscription_start_date"),
+    subscriptionEndDate: stringValue(row, "subscription_end_date"),
+    billingCancelled: row.billing_cancelled === true
+  };
+}
+
 export async function getPublicProfile(uid: string): Promise<PublicProfile> {
   const { data, error } = await supabase.from("public_users").select("uid,display_name,photo_url").eq("uid", uid).maybeSingle();
   if (error) throw error;
@@ -65,7 +116,7 @@ export async function getConnections(): Promise<Connection[]> {
   });
 }
 
-export async function updateProfile(uid: string, updates: { display_name?: string; bio?: string; work?: string; school?: string; location?: string; interests?: string; profile_public?: boolean }) {
+export async function updateProfile(uid: string, updates: { display_name?: string; bio?: string; work?: string; school?: string; location?: string; nationality?: string; interests?: string; profile_public?: boolean }) {
   const { error } = await supabase.from("users").update({ ...updates, updated_at: new Date().toISOString() }).eq("uid", uid);
   if (error) throw error;
 }

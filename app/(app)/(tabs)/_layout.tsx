@@ -16,8 +16,9 @@ export default function TabsLayout() {
       tabBarStyle: { backgroundColor: colors.paper, borderTopColor: colors.line, height: 66, paddingBottom: 8, paddingTop: 6 },
       tabBarLabelStyle: { fontSize: 11, fontWeight: "700" }
     }}>
-      <Tabs.Screen name="home" options={{ title: "홈", tabBarIcon: icon("home-variant-outline") }} />
-      <Tabs.Screen name="meetups" options={{ title: "밋업", tabBarIcon: icon("account-group-outline") }} />
+      <Tabs.Screen name="home" options={{ title: "밋업", tabBarIcon: icon("account-group-outline") }} />
+      <Tabs.Screen name="articles" options={{ title: "읽기", tabBarIcon: icon("newspaper-variant-outline") }} />
+      <Tabs.Screen name="meetups" options={{ href: null }} />
       <Tabs.Screen name="vocabulary" options={{ title: "단어장", tabBarIcon: icon("book-open-page-variant-outline") }} />
       <Tabs.Screen name="messages" options={{ title: "메시지", tabBarIcon: icon("message-outline") }} />
       <Tabs.Screen name="profile" options={{ title: "프로필", tabBarIcon: icon("account-circle-outline") }} />

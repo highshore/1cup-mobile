@@ -33,7 +33,7 @@ export async function getMeetups(): Promise<MeetupSummary[]> {
   const { data, error } = await supabase
     .from("meetups")
     .select("id,title,description,date_time,duration_minutes,max_participants,current_participants,image_urls,location_name,location_address")
-    .order("date_time", { ascending: true })
+    .order("date_time", { ascending: false, nullsFirst: false })
     .limit(100);
   if (error) throw error;
   return (data ?? []).map((row) => mapMeetup(row as MeetupRow));

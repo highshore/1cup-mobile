@@ -22,9 +22,9 @@ npm run check
 npm run ios
 ```
 
-`npm run ios` starts the Expo development server and opens the most recently used iPhone Simulator. The equivalent interactive workflow is `npm start`, followed by `i` for iOS, `a` for Android, or `w` for a browser. Code changes refresh in the running app automatically.
+`npm run ios` starts the Expo development server and opens the most recently used iPhone Simulator. On its first run, Expo CLI downloads and installs the matching Expo Go build in that simulator. The equivalent interactive workflow is `npm start`, followed by `i` for iOS, `a` for Android, or `w` for a browser. Code changes refresh in the running app automatically.
 
-For a physical iPhone, start with `npm start`, install Expo Go, and scan the terminal QR code while both devices are on the same network. This project uses Expo Go-compatible native dependencies today; move to an Expo development build when adding custom native modules.
+For a physical iPhone, use an Expo development build for SDK 57. The App Store version of Expo Go may target a different SDK and is intended for quick learning rather than a production project. The local iPhone Simulator is the quickest testing path for this repository today.
 
 The automated verification command runs strict TypeScript, unit tests, and Expo project diagnostics:
 

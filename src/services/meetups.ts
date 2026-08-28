@@ -164,3 +164,14 @@ export async function isMeetupParticipant(meetupId: string, userId: string) {
   if (error) throw error;
   return Boolean(data);
 }
+
+export async function hasParticipatedInMeetup(userId: string) {
+  const { data, error } = await supabase
+    .from("meetup_participants")
+    .select("meetup_id")
+    .eq("user_id", userId)
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return Boolean(data);
+}

@@ -21,7 +21,7 @@ export default function MeetupDetailScreen() {
   const participation = useQuery({ queryKey: ["meetup-participation", id, user?.uid], queryFn: () => isMeetupParticipant(id, user!.uid), enabled: Boolean(id && user) });
   const change = useMutation({
     mutationFn: async () => participation.data ? leaveMeetup(id, user!.uid) : joinMeetup(id, user!.uid),
-    onSuccess: () => { void participation.refetch(); void client.invalidateQueries({ queryKey: ["meetups"] }); void client.invalidateQueries({ queryKey: ["meetup", id] }); },
+    onSuccess: () => { void participation.refetch(); void client.invalidateQueries({ queryKey: ["article-access", user?.uid] }); void client.invalidateQueries({ queryKey: ["meetups"] }); void client.invalidateQueries({ queryKey: ["meetup", id] }); },
     onError: (cause) => Alert.alert("참여 상태를 변경하지 못했어요", messageFromError(cause))
   });
   if (query.isLoading) return <StateView kind="loading" />;

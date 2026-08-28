@@ -11,6 +11,7 @@ import { messageFromError } from "@/lib/errors";
 import { normalizeWord } from "@/lib/format";
 import { useAuth } from "@/providers/AuthProvider";
 import { findVocabularyMeaning, getArticle, saveVocabularyTerm, voteOnDiscussion } from "@/services/articles";
+import { hasParticipatedInMeetup } from "@/services/meetups";
 import { colors, radius, spacing, type } from "@/theme/tokens";
 import type { VocabularyMeaning } from "@/types/domain";
 
@@ -23,7 +24,12 @@ export default function ArticleScreen() {
   const [wordLoading, setWordLoading] = useState(false);
   const [wordError, setWordError] = useState<string | null>(null);
   const queryKey = ["article", articleId, user?.uid];
-  const query = useQuery({ queryKey, queryFn: () => getArticle(articleId, user?.uid), enabled: Boolean(articleId) });
+  const access = useQuery({
+    queryKey: ["article-access", user?.uid],
+    queryFn: () => hasParticipatedInMeetup(user!.uid),
+    enabled: Boolean(user)
+  });
+  const query = useQuery({ queryKey, queryFn: () => getArticle(articleId, user?.uid), enabled: Boolean(articleId && access.data) });
   const save = useMutation({
     mutationFn: (item: VocabularyMeaning) => saveVocabularyTerm(item.term, articleId, item.id),
     onSuccess: () => { setWordError(null); void client.invalidateQueries({ queryKey: ["vocabulary-decks"] }); },
@@ -48,6 +54,9 @@ export default function ArticleScreen() {
     finally { setWordLoading(false); }
   };
 
+  if (access.isLoading) return <StateView kind="loading" title="참여 내역을 확인하고 있어요" />;
+  if (access.isError) return <StateView kind="error" message="기사 이용 권한을 확인하지 못했어요." onRetry={() => void access.refetch()} />;
+  if (!access.data) return <Screen padded><StateView kind="empty" title="밋업 참여 후 기사를 읽을 수 있어요" message="밋업에 참여하면 영어 학습 기사가 열립니다." /><Button label="밋업 둘러보기" onPress={() => router.replace("/(app)/(tabs)/meetups")} /></Screen>;
   if (query.isLoading) return <StateView kind="loading" title="기사를 준비하고 있어요" />;
   if (query.isError || !query.data) return <StateView kind="error" message={messageFromError(query.error, "기사를 불러오지 못했습니다.")} onRetry={() => void query.refetch()} />;
   const article = query.data;

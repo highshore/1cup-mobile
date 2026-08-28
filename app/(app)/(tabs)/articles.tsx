@@ -9,11 +9,23 @@ import { ArticleCard } from "@/components/ArticleCard";
 import { StateView } from "@/components/StateView";
 import { supabase } from "@/lib/supabase";
 import { getPublishedArticles } from "@/services/articles";
+import { hasParticipatedInMeetup } from "@/services/meetups";
+import { useAuth } from "@/providers/AuthProvider";
 import { colors, spacing, type } from "@/theme/tokens";
 
 export default function ArticlesScreen() {
+  const { user } = useAuth();
   const client = useQueryClient();
-  const query = useQuery({ queryKey: ["articles"], queryFn: () => getPublishedArticles(30) });
+  const access = useQuery({
+    queryKey: ["article-access", user?.uid],
+    queryFn: () => hasParticipatedInMeetup(user!.uid),
+    enabled: Boolean(user)
+  });
+  const query = useQuery({
+    queryKey: ["articles"],
+    queryFn: () => getPublishedArticles(30),
+    enabled: access.data === true
+  });
 
   useEffect(() => {
     const channel = supabase.channel("mobile-published-articles").on(
@@ -23,6 +35,10 @@ export default function ArticlesScreen() {
     ).subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [client]);
+
+  if (access.isLoading) return <StateView kind="loading" title="참여 내역을 확인하고 있어요" />;
+  if (access.isError) return <StateView kind="error" message="기사 이용 권한을 확인하지 못했어요." onRetry={() => void access.refetch()} />;
+  if (!access.data) return <StateView kind="empty" title="밋업 참여 후 기사를 읽을 수 있어요" message="밋업에 참여하면 영어 학습 기사가 열립니다." />;
 
   return <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}><FlatList
     data={query.data ?? []}
